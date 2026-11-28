@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
+import { can, roleOf } from "@/lib/permissions";
 import { moneyFmt } from "@/lib/money";
 import { split } from "@/lib/pricing";
 import { TYPE_LABEL, fmtDate } from "@/lib/labels";
@@ -9,14 +10,15 @@ import { bookingAction, listingAction } from "./actions";
 import { tripLine } from "@/lib/quotes";
 
 export default async function Overview() {
-  await requireBrandAdmin();
+  const role = roleOf(await requirePortal("overview"));
+  const seeMoney = can(role, "payouts"), seeListings = can(role, "listings");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const [active, requests, changes, pending, newQuotes] = await Promise.all([
     db.booking.findMany({ where: { brandId: brand.id, status: { in: ["CONFIRMED", "COMPLETED"] } } }),
     db.booking.findMany({ where: { brandId: brand.id, status: "REQUESTED" }, include: { listing: true, guest: true }, orderBy: { createdAt: "asc" } }),
     db.booking.findMany({ where: { brandId: brand.id, changeRequestDate: { not: null } }, include: { listing: true, guest: true } }),
-    db.listing.findMany({ where: { brandId: brand.id, status: "PENDING" }, include: { provider: true } }),
+    seeListings ? db.listing.findMany({ where: { brandId: brand.id, status: "PENDING" }, include: { provider: true } }) : Promise.resolve([]),
     db.quoteRequest.findMany({ where: { brandId: brand.id, status: "NEW" }, include: { guest: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const t = active.reduce((a, b) => {
@@ -29,8 +31,8 @@ export default async function Overview() {
     <div className="stack">
       <div className="tiles">
         <div className="card"><div className="muted">Confirmed bookings</div><div className="big num">{active.length}</div></div>
-        <div className="card"><div className="muted">Booking value</div><div className="big num">{fmt(t.gmv)}</div></div>
-        <div className="card"><div className="muted">Your revenue</div><div className="big num">{fmt(t.net)}</div><div className="muted" style={{ fontSize: ".85rem" }}>after platform fee</div></div>
+        {seeMoney && <div className="card"><div className="muted">Booking value</div><div className="big num">{fmt(t.gmv)}</div></div>}
+        {seeMoney && <div className="card"><div className="muted">Your revenue</div><div className="big num">{fmt(t.net)}</div><div className="muted" style={{ fontSize: ".85rem" }}>after platform fee</div></div>}
         <div className="card"><div className="muted">Needs action</div><div className="big num" style={{ color: todo ? "var(--warn)" : undefined }}>{todo}</div></div>
       </div>
       <div className="card stack" style={{ gap: 0 }}>

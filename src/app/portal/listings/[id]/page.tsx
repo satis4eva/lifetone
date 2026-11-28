@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { TYPE_LABEL, UNIT_LABEL } from "@/lib/labels";
 import { saveListing } from "../../actions";
 
@@ -11,7 +11,7 @@ export const metadata = { title: "Edit listing" };
 const amt = (n: number) => (n / 100).toFixed(2).replace(/\.00$/, "");
 
 export default async function EditListing({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; error?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("listings");
   const brand = await getBrand();
   const isNew = params.id === "new";
   const l = isNew ? null : await db.listing.findFirst({ where: { id: params.id, brandId: brand.id }, include: { provider: true, vehicle: true } });

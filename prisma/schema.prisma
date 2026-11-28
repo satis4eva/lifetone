@@ -68,6 +68,7 @@ model User {
   name      String   @default("")
   phone     String?
   role      Role     @default(GUEST)
+  staffRole String?  // brand team role: OWNER | MANAGER | AGENT | FINANCE (null = OWNER); see src/lib/permissions.ts
   passwordHash   String?   // scrypt; null until the person sets a password
   failedLogins   Int       @default(0)
   lockedUntil    DateTime?

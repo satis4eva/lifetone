@@ -1,3 +1,4 @@
+import { STAFF_ROLES, roleOf } from "@/lib/permissions";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -11,7 +12,7 @@ export const metadata = { title: "Edit brand" };
 
 export default async function EditBrand({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; created?: string; error?: string; invited?: string; noinvite?: string } }) {
   await requirePlatformAdmin();
-  const b = await db.brand.findUnique({ where: { id: params.id }, include: { users: { where: { role: "BRAND_ADMIN" }, select: { id: true, email: true, passwordHash: true } }, _count: { select: { listings: true, bookings: true } } } });
+  const b = await db.brand.findUnique({ where: { id: params.id }, include: { users: { where: { role: "BRAND_ADMIN" }, select: { id: true, email: true, passwordHash: true, staffRole: true } }, _count: { select: { listings: true, bookings: true } } } });
   if (!b) notFound();
   const site = b.domains.find(d => !d.includes("localhost"));
   return (
@@ -84,7 +85,7 @@ export default async function EditBrand({ params, searchParams }: { params: { id
         {b.users.length === 0 && <p className="muted" style={{ margin: 0 }}>No admins yet.</p>}
         {b.users.map(u => (
           <div key={u.id} className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-            <span>{u.email} <span className={`pill ${u.passwordHash ? "" : "warn"}`}>{u.passwordHash ? "Active" : "Invite not used yet"}</span></span>
+            <span>{u.email} <span className="muted">({STAFF_ROLES[roleOf(u)].label})</span> <span className={`pill ${u.passwordHash ? "" : "warn"}`}>{u.passwordHash ? "Active" : "Invite not used yet"}</span></span>
             <span className="row" style={{ gap: 6 }}>
               <form action={resendAdminInvite}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="userId" value={u.id} /><button className="btn ghost small" type="submit">Send invite</button></form>
               <form action={removeBrandAdmin}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="userId" value={u.id} /><button className="btn ghost small" type="submit">Remove</button></form>

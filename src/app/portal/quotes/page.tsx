@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma, QuoteStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { fmtDate } from "@/lib/labels";
 import { QUOTE_STATUS_LABEL, quoteStatusLabel, tripLine } from "@/lib/quotes";
@@ -10,7 +10,7 @@ import { QUOTE_STATUS_LABEL, quoteStatusLabel, tripLine } from "@/lib/quotes";
 const FILTERS: Array<QuoteStatus | "ALL"> = ["ALL", "NEW", "QUOTED", "ACCEPTED", "DECLINED", "CLOSED"];
 
 export default async function PortalQuotes({ searchParams }: { searchParams: { status?: string; q?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("quotes");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const status = FILTERS.includes(searchParams.status as QuoteStatus) && searchParams.status !== "ALL" ? (searchParams.status as QuoteStatus) : undefined;

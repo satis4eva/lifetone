@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { postUpdate } from "../actions";
 
 const LABEL = { TOURISTS: "Tourists on the site", PROVIDERS: "All providers", DRIVERS_TRANSPORT: "Drivers and transport companies", AGENCIES: "Travel agencies" } as const;
 
 export default async function Updates() {
-  await requireBrandAdmin();
+  await requirePortal("updates");
   const brand = await getBrand();
   const updates = await db.update.findMany({ where: { brandId: brand.id }, orderBy: { createdAt: "desc" } });
   return (

@@ -114,9 +114,10 @@ export async function resolveDateChange(brand: Brand, bookingId: string, accept:
 
 export type TeamEvent = "new" | "request" | "cancelled" | "change" | "message";
 
-/** Emails of the brand's admins. */
+/** Emails of the brand's team members who handle bookings. */
 export async function brandAdminEmails(brandId: string) {
-  const admins = await db.user.findMany({ where: { brandId, role: "BRAND_ADMIN" }, select: { email: true } });
+  // Finance staff don't get booking emails.
+  const admins = await db.user.findMany({ where: { brandId, role: "BRAND_ADMIN", OR: [{ staffRole: null }, { staffRole: { not: "FINANCE" } }] }, select: { email: true } });
   return admins.map(a => a.email);
 }
 

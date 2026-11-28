@@ -8,7 +8,7 @@ import { moneyFmt } from "./money";
 import { TYPE_LABEL, fmtDate } from "./labels";
 import { quote as priceQuote } from "./pricing";
 import { newBookingRef } from "./refs";
-import { notify } from "./bookings";
+import { brandAdminEmails, notify } from "./bookings";
 import { gateway } from "./payments";
 
 export const QUOTE_STATUS_LABEL = {
@@ -72,7 +72,7 @@ export async function emailQuoteGuest(brand: Brand, q: QuoteRequest & { guest: U
 
 /** Tells the brand's admins about a new request, a guest message, or the guest's decision. */
 export async function emailQuoteBrand(brand: Brand, q: QuoteRequest & { guest: User }, what: "new" | "message" | "accepted" | "declined", extra = "") {
-  const admins = await db.user.findMany({ where: { brandId: brand.id, role: "BRAND_ADMIN" }, select: { email: true } });
+  const admins = (await brandAdminEmails(brand.id)).map(email => ({ email }));
   const link = `${await baseUrl()}/portal/quotes/${q.ref}`;
   const subject = {
     new: `New quote request ${q.ref}`, message: `Guest replied on ${q.ref}`, accepted: `Quote ${q.ref} accepted`, declined: `Quote ${q.ref} declined`,

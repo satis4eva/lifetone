@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
 import { emailConfigured } from "@/lib/email";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 
 export default async function Emails() {
-  await requireBrandAdmin();
+  await requirePortal("emails");
   const brand = await getBrand();
   const emails = await db.email.findMany({ where: { brandId: brand.id }, orderBy: { createdAt: "desc" }, take: 200 });
   const configured = emailConfigured(brand);

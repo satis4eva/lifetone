@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { TYPE_LABEL, UNIT_LABEL, fmtDate } from "@/lib/labels";
 import { quote as priceQuote } from "@/lib/pricing";
@@ -11,7 +11,7 @@ import { closeQuote, replyToQuote, sendQuote } from "../../actions";
 import { daysInclusive, estimate } from "@/lib/coach";
 
 export default async function PortalQuote({ params, searchParams }: { params: { ref: string }; searchParams: { error?: string; done?: string; price?: string; listing?: string; included?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("quotes");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const q = await db.quoteRequest.findFirst({

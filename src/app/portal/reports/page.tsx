@@ -1,10 +1,10 @@
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { monthlyReport, validMonth } from "@/lib/reports";
 
 export default async function Reports({ searchParams }: { searchParams: { month?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("reports");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const month = validMonth(searchParams.month);

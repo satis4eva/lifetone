@@ -1,9 +1,9 @@
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { saveSettings } from "../actions";
 
 export default async function Settings() {
-  await requireBrandAdmin();
+  await requirePortal("settings");
   const b = await getBrand();
   return (
     <form action={saveSettings} className="card form">

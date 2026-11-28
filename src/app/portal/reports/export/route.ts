@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { getBrand } from "@/lib/brand";
 import { monthlyReport, validMonth, type MonthlyReport } from "@/lib/reports";
 
@@ -10,7 +10,7 @@ const rupees = (c: number) => Math.round(c) / 100;
 import { formatMoney } from "@/lib/money";
 
 export async function GET(req: Request) {
-  await requireBrandAdmin();
+  await requirePortal("reports");
   const brand = await getBrand();
   const url = new URL(req.url);
   const month = validMonth(url.searchParams.get("month") ?? undefined);

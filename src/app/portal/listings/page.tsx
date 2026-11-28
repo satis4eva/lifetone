@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { TYPE_LABEL, UNIT_LABEL } from "@/lib/labels";
 import { listingAction, listingImage } from "../actions";
 import ListingImage from "@/components/ListingImage";
@@ -10,7 +10,7 @@ import { countryOf } from "@/lib/country";
 const STATUS = { PENDING: ["Awaiting check", "warn"], LIVE: ["Live", ""], PAUSED: ["Paused", "warn"], REJECTED: ["Rejected", "bad"] } as const;
 
 export default async function PortalListings({ searchParams }: { searchParams: { error?: string; id?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("listings");
   const brand = await getBrand();
   const listings = await db.listing.findMany({ where: { brandId: brand.id }, include: { provider: true }, orderBy: [{ status: "asc" }, { createdAt: "desc" }] });
   return (

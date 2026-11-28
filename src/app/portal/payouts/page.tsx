@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { split } from "@/lib/pricing";
 import { PAY_LABEL } from "@/lib/labels";
 
 export default async function Payouts() {
-  await requireBrandAdmin();
+  await requirePortal("payouts");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const rows = (await db.booking.findMany({

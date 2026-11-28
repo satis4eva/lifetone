@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { CHARGE_PER, type ChargePer } from "@/lib/coach";
 import { deleteCharge, saveCharge, saveVehicle, vehicleAction } from "../actions";
@@ -10,7 +10,7 @@ export const metadata = { title: "Fleet & rates" };
 const amt = (n: number) => (n / 100).toFixed(2).replace(/\.00$/, "");
 
 export default async function Fleet({ searchParams }: { searchParams: { saved?: string; error?: string; edit?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("fleet");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const [vehicles, charges] = await Promise.all([

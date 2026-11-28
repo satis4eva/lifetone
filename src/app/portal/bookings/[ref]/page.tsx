@@ -2,14 +2,14 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { split } from "@/lib/pricing";
 import { PAY_LABEL, STATUS_LABEL, UNIT_LABEL, fmtDate } from "@/lib/labels";
 import { bookingAction, replyToGuest } from "../../actions";
 
 export default async function PortalBooking({ params }: { params: { ref: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("bookings");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const b = await db.booking.findFirst({

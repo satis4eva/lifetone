@@ -1,3 +1,4 @@
+import { can, homeFor, roleOf, type Feature } from "./permissions";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
@@ -23,6 +24,14 @@ export async function currentUser() {
 export async function requireBrandAdmin() {
   const user = await currentUser();
   if (!user || user.role !== "BRAND_ADMIN") redirect("/signin?next=/portal");
+  return user;
+}
+
+/** A brand admin whose team role allows this part of the Client portal; others go to a page they can see. */
+export async function requirePortal(feature: Feature) {
+  const user = await requireBrandAdmin();
+  const role = roleOf(user);
+  if (!can(role, feature)) redirect(`${homeFor(role)}?denied=1`);
   return user;
 }
 

@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import type { Audience } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
+import { STAFF_ROLES, isStaffRole, type Feature, type StaffRole } from "@/lib/permissions";
+import { inviteBrandAdmin } from "@/lib/team";
 import { parseRupees } from "@/lib/money";
 import { cleanImageLink, saveImage } from "@/lib/media";
 import { generateImage } from "@/lib/aiImage";
@@ -11,15 +13,16 @@ import { redirect } from "next/navigation";
 import { emailQuoteGuest } from "@/lib/quotes";
 import { cancelBooking, completeBooking, confirmBooking, notify, resolveDateChange } from "@/lib/bookings";
 
-async function ctx() {
-  await requireBrandAdmin();
+/** Checks the signed-in admin's role allows this part of the portal, then returns the brand. */
+async function ctx(feature: Feature) {
+  await requirePortal(feature);
   return getBrand();
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 /** Booking actions from the portal. Every change emails the guest. */
 export async function bookingAction(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("bookings");
   const b = await db.booking.findFirst({ where: { id: str(form, "id"), brandId: brand.id } });
   if (!b) return;
   const action = str(form, "action");
@@ -33,7 +36,7 @@ export async function bookingAction(form: FormData) {
 }
 
 export async function replyToGuest(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("bookings");
   const b = await db.booking.findFirst({ where: { id: str(form, "id"), brandId: brand.id } });
   const body = str(form, "body").slice(0, 2000);
   if (!b || !body) return;
@@ -43,7 +46,7 @@ export async function replyToGuest(form: FormData) {
 }
 
 export async function listingAction(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("listings");
   const l = await db.listing.findFirst({ where: { id: str(form, "id"), brandId: brand.id } });
   if (!l) return;
   const action = str(form, "action");
@@ -66,7 +69,7 @@ export async function listingAction(form: FormData) {
 
 /** Sets a listing's photo from an uploaded file or an https link, or removes it. */
 export async function listingImage(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("listings");
   const l = await db.listing.findFirst({ where: { id: str(form, "id"), brandId: brand.id } });
   if (!l) return;
   const back = (msg?: string) => redirect(`/portal/listings${msg ? `?error=${encodeURIComponent(msg)}&id=${l.id}` : ""}#l-${l.id}`);
@@ -96,7 +99,7 @@ export async function listingImage(form: FormData) {
 
 const AUDIENCES: Audience[] = ["TOURISTS", "PROVIDERS", "DRIVERS_TRANSPORT", "AGENCIES"];
 export async function postUpdate(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("updates");
   const audience = str(form, "audience") as Audience;
   if (!AUDIENCES.includes(audience) || !str(form, "title") || !str(form, "body")) return;
   await db.update.create({ data: { brandId: brand.id, audience, title: str(form, "title"), body: str(form, "body") } });
@@ -105,7 +108,7 @@ export async function postUpdate(form: FormData) {
 }
 
 export async function saveSettings(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("settings");
   const num = (k: string, min: number, max: number, fallback: number) => {
     const n = Number(str(form, k)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   };
@@ -130,7 +133,7 @@ export async function saveSettings(form: FormData) {
 
 /** Brand prices a quote request (or updates a sent price) and emails it to the guest. */
 export async function sendQuote(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("quotes");
   const q = await db.quoteRequest.findFirst({ where: { id: str(form, "id"), brandId: brand.id }, include: { guest: true } });
   if (!q || !["NEW", "QUOTED"].includes(q.status)) return;
   const back = `/portal/quotes/${q.ref}`;
@@ -152,7 +155,7 @@ export async function sendQuote(form: FormData) {
 }
 
 export async function replyToQuote(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("quotes");
   const q = await db.quoteRequest.findFirst({ where: { id: str(form, "id"), brandId: brand.id }, include: { guest: true } });
   const body = str(form, "body").slice(0, 2000);
   if (!q || !body) return;
@@ -162,7 +165,7 @@ export async function replyToQuote(form: FormData) {
 }
 
 export async function closeQuote(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("quotes");
   await db.quoteRequest.updateMany({ where: { id: str(form, "id"), brandId: brand.id, status: { in: ["NEW", "QUOTED"] } }, data: { status: "CLOSED" } });
   revalidatePath("/portal", "layout");
 }
@@ -185,7 +188,7 @@ const int = (f: FormData, k: string, min: number, max: number, fallback: number)
 
 /** Adds a vehicle, or updates one (when id is set). Keeps its listing's title and price in step. */
 export async function saveVehicle(form: FormData) {
-  const user = await requireBrandAdmin();
+  const user = await requirePortal("fleet");
   const brand = await getBrand();
   const back = (e?: string) => redirect(`/portal/fleet${e ? `?error=${encodeURIComponent(e)}` : "?saved=1"}`);
   const name = str(form, "name").slice(0, 80);
@@ -220,7 +223,7 @@ export async function saveVehicle(form: FormData) {
 }
 
 export async function vehicleAction(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("fleet");
   const v = await db.vehicle.findFirst({ where: { id: str(form, "id"), brandId: brand.id }, include: { listing: true } });
   if (!v) return;
   const action = str(form, "action");
@@ -236,7 +239,7 @@ export async function vehicleAction(form: FormData) {
 }
 
 export async function saveCharge(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("fleet");
   const name = str(form, "name").slice(0, 60);
   const amount = money(form, "amount");
   const per = ["TRIP", "DAY", "HOUR"].includes(str(form, "per")) ? str(form, "per") : "TRIP";
@@ -250,7 +253,7 @@ export async function saveCharge(form: FormData) {
 }
 
 export async function deleteCharge(form: FormData) {
-  const brand = await ctx();
+  const brand = await ctx("fleet");
   await db.tripCharge.deleteMany({ where: { id: str(form, "id"), brandId: brand.id } });
   revalidatePath("/portal/fleet");
 }
@@ -262,7 +265,7 @@ const PRICE_UNITS = ["NIGHT", "DAY", "PERSON", "SEAT", "WEEK", "SESSION"] as con
 
 /** Saves a listing's details (and its provider's contact details), or adds a new listing. */
 export async function saveListing(form: FormData) {
-  const user = await requireBrandAdmin();
+  const user = await requirePortal("listings");
   const brand = await getBrand();
   const id = str(form, "id");
   const back = (e: string) => redirect(`/portal/listings/${id || "new"}?error=${encodeURIComponent(e)}`);
@@ -306,4 +309,60 @@ export async function saveListing(form: FormData) {
   const l = await db.listing.create({ data: { ...data, brandId: brand.id, providerId, status } });
   revalidatePath("/", "layout");
   redirect(`/portal/listings/${l.id}?saved=new`);
+}
+
+// ---------- Team: owners invite staff and choose their role ----------
+
+const teamBack = (msg: string, ok = false) => redirect(`/portal/team?${ok ? "done" : "error"}=${encodeURIComponent(msg)}`);
+
+export async function inviteTeamMember(form: FormData) {
+  const me = await requirePortal("team");
+  const brand = await getBrand();
+  const email = str(form, "email").toLowerCase();
+  const name = str(form, "name").slice(0, 80);
+  const role = str(form, "staffRole");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) teamBack("Enter a valid email address.");
+  if (!isStaffRole(role)) teamBack("Choose a role.");
+  const existing = await db.user.findUnique({ where: { brandId_email: { brandId: brand.id, email } } });
+  if (existing?.role === "BRAND_ADMIN") teamBack(`${email} is already on the team. Change their role below.`);
+  const user = existing
+    ? await db.user.update({ where: { id: existing.id }, data: { role: "BRAND_ADMIN", staffRole: role, name: existing.name || name } })
+    : await db.user.create({ data: { brandId: brand.id, email, name, role: "BRAND_ADMIN", staffRole: role } });
+  const sent = await inviteBrandAdmin(brand.id, user.id, me.name || me.email);
+  revalidatePath("/portal/team");
+  teamBack(sent ? `Invite sent to ${email}.` : `${email} added, but no invite was sent because the site has no web address yet.`, true);
+}
+
+/** Owners can't change or remove themselves, and a brand always keeps at least one owner. */
+async function teamTarget(form: FormData) {
+  const me = await requirePortal("team");
+  const brand = await getBrand();
+  const target = await db.user.findFirst({ where: { id: str(form, "userId"), brandId: brand.id, role: "BRAND_ADMIN" } });
+  if (!target) teamBack("That person isn't on the team.");
+  if (target!.id === me.id) teamBack("You can't change your own access. Ask another owner.");
+  return { brand, target: target! };
+}
+
+export async function changeTeamRole(form: FormData) {
+  const { target } = await teamTarget(form);
+  const role = str(form, "staffRole");
+  if (!isStaffRole(role)) teamBack("Choose a role.");
+  await db.user.update({ where: { id: target.id }, data: { staffRole: role } });
+  revalidatePath("/portal/team");
+  teamBack(`${target.email} is now ${STAFF_ROLES[role as StaffRole].label}.`, true);
+}
+
+export async function removeTeamMember(form: FormData) {
+  const { target } = await teamTarget(form);
+  // They keep any bookings they made as a guest.
+  await db.user.update({ where: { id: target.id }, data: { role: "GUEST", staffRole: null } });
+  revalidatePath("/portal/team");
+  teamBack(`${target.email} no longer has access.`, true);
+}
+
+export async function resendTeamInvite(form: FormData) {
+  const me = await requirePortal("team");
+  const { brand, target } = await teamTarget(form);
+  const sent = await inviteBrandAdmin(brand.id, target.id, me.name || me.email);
+  teamBack(sent ? `Invite sent again to ${target.email}.` : "The site has no web address yet.", sent);
 }

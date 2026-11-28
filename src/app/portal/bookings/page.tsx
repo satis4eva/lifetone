@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
-import { requireBrandAdmin } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { moneyFmt } from "@/lib/money";
 import { PAY_LABEL, STATUS_LABEL, fmtDate } from "@/lib/labels";
 import { bookingAction } from "../actions";
@@ -10,7 +10,7 @@ import { bookingAction } from "../actions";
 const FILTERS: Array<BookingStatus | "ALL"> = ["ALL", "REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED", "DECLINED", "PENDING_PAYMENT"];
 
 export default async function PortalBookings({ searchParams }: { searchParams: { status?: string; q?: string } }) {
-  await requireBrandAdmin();
+  await requirePortal("bookings");
   const brand = await getBrand();
   const fmt = moneyFmt(brand.currency);
   const status = searchParams.status !== "ALL" && FILTERS.includes(searchParams.status as BookingStatus) ? (searchParams.status as BookingStatus) : undefined;
